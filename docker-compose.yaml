@@ -1,6 +1,9 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        DATABASE_URL: /data/local.db
     ports:
       - '3000:3000'
     volumes:
