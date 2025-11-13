@@ -1,29 +1,29 @@
-import { integer, sqliteTable, text, unique, index } from 'drizzle-orm/sqlite-core';
+import { pgTable, text, boolean, timestamp, jsonb, index, unique, integer } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 // Users table
-export const user = sqliteTable('user', {
+export const user = pgTable('user', {
 	id: text('id').primaryKey(),
 	username: text('username').notNull().unique(),
 	email: text('email').unique(),
 	passwordHash: text('password_hash').notNull(),
-	isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
-	createdAt: integer('created_at', { mode: 'timestamp' })
+	isAdmin: boolean('is_admin').notNull().default(false),
+	createdAt: timestamp('created_at', { mode: 'date' })
 		.notNull()
-		.default(sql`(unixepoch())`)
+		.default(sql`now()`)
 });
 
 // Sessions table (for Lucia)
-export const session = sqliteTable('session', {
+export const session = pgTable('session', {
 	id: text('id').primaryKey(),
 	userId: text('user_id')
 		.notNull()
 		.references(() => user.id, { onDelete: 'cascade' }),
-	expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull()
+	expiresAt: timestamp('expires_at', { mode: 'date' }).notNull()
 });
 
 // Workspaces table
-export const workspace = sqliteTable(
+export const workspace = pgTable(
 	'workspace',
 	{
 		id: text('id').primaryKey(),
@@ -32,10 +32,10 @@ export const workspace = sqliteTable(
 		ownerId: text('owner_id')
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
-		createdAt: integer('created_at', { mode: 'timestamp' })
+		createdAt: timestamp('created_at', { mode: 'date' })
 			.notNull()
-			.default(sql`(unixepoch())`),
-		deletedAt: integer('deleted_at', { mode: 'timestamp' })
+			.default(sql`now()`),
+		deletedAt: timestamp('deleted_at', { mode: 'date' })
 	},
 	(table) => ({
 		ownerIdx: index('workspace_owner_idx').on(table.ownerId),
@@ -44,7 +44,7 @@ export const workspace = sqliteTable(
 );
 
 // Workspace memberships table
-export const workspaceMembership = sqliteTable(
+export const workspaceMembership = pgTable(
 	'workspace_membership',
 	{
 		id: text('id').primaryKey(),
@@ -55,12 +55,12 @@ export const workspaceMembership = sqliteTable(
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
 		role: text('role').notNull(), // 'owner' or 'member'
-		permissions: text('permissions', { mode: 'json' })
+		permissions: jsonb('permissions')
 			.notNull()
-			.default('{"can_edit":true,"can_delete":true,"can_invite":false}'),
-		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default({ can_edit: true, can_delete: true, can_invite: false }),
+		createdAt: timestamp('created_at', { mode: 'date' })
 			.notNull()
-			.default(sql`(unixepoch())`)
+			.default(sql`now()`)
 	},
 	(table) => ({
 		workspaceIdx: index('membership_workspace_idx').on(table.workspaceId),
@@ -70,7 +70,7 @@ export const workspaceMembership = sqliteTable(
 );
 
 // Pages table
-export const page = sqliteTable(
+export const page = pgTable(
 	'page',
 	{
 		id: text('id').primaryKey(),
@@ -78,20 +78,21 @@ export const page = sqliteTable(
 			.notNull()
 			.references(() => workspace.id, { onDelete: 'cascade' }),
 		title: text('title').notNull(),
-		contentJson: text('content_json', { mode: 'json' }).notNull().default('{}'),
-		contentLength: integer('content_length').notNull().default(0),
-		parentId: text('parent_id'),
-		createdBy: text('created_by')
+	contentJson: jsonb('content_json').notNull().default({}),
+	contentLength: integer('content_length').notNull().default(0),
+	parentId: text('parent_id'),
+	order: integer('order').notNull().default(0),
+	createdBy: text('created_by')
+		.notNull()
+		.references(() => user.id),
+		createdAt: timestamp('created_at', { mode: 'date' })
 			.notNull()
-			.references(() => user.id),
-		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`now()`),
+		updatedAt: timestamp('updated_at', { mode: 'date' })
 			.notNull()
-			.default(sql`(unixepoch())`),
-		updatedAt: integer('updated_at', { mode: 'timestamp' })
-			.notNull()
-			.default(sql`(unixepoch())`),
+			.default(sql`now()`),
 		version: integer('version').notNull().default(1),
-		deletedAt: integer('deleted_at', { mode: 'timestamp' })
+		deletedAt: timestamp('deleted_at', { mode: 'date' })
 	},
 	(table) => ({
 		workspaceIdx: index('page_workspace_idx').on(table.workspaceId),
@@ -102,7 +103,7 @@ export const page = sqliteTable(
 );
 
 // Page versions table (for history)
-export const pageVersion = sqliteTable(
+export const pageVersion = pgTable(
 	'page_version',
 	{
 		id: text('id').primaryKey(),
@@ -110,14 +111,14 @@ export const pageVersion = sqliteTable(
 			.notNull()
 			.references(() => page.id, { onDelete: 'cascade' }),
 		title: text('title').notNull(),
-		contentJson: text('content_json', { mode: 'json' }).notNull(),
+		contentJson: jsonb('content_json').notNull(),
 		version: integer('version').notNull(),
 		createdBy: text('created_by')
 			.notNull()
 			.references(() => user.id),
-		createdAt: integer('created_at', { mode: 'timestamp' })
+		createdAt: timestamp('created_at', { mode: 'date' })
 			.notNull()
-			.default(sql`(unixepoch())`)
+			.default(sql`now()`)
 	},
 	(table) => ({
 		pageVersionIdx: index('page_version_idx').on(table.pageId, table.version),
@@ -126,7 +127,7 @@ export const pageVersion = sqliteTable(
 );
 
 // Page links table (internal links between pages)
-export const pageLink = sqliteTable(
+export const pageLink = pgTable(
 	'page_link',
 	{
 		id: text('id').primaryKey(),
@@ -140,9 +141,9 @@ export const pageLink = sqliteTable(
 			.notNull()
 			.references(() => workspace.id, { onDelete: 'cascade' }),
 		anchorText: text('anchor_text'),
-		createdAt: integer('created_at', { mode: 'timestamp' })
+		createdAt: timestamp('created_at', { mode: 'date' })
 			.notNull()
-			.default(sql`(unixepoch())`)
+			.default(sql`now()`)
 	},
 	(table) => ({
 		pageIdx: index('page_link_page_idx').on(table.pageId),
@@ -152,7 +153,7 @@ export const pageLink = sqliteTable(
 );
 
 // Audit logs table
-export const auditLog = sqliteTable(
+export const auditLog = pgTable(
 	'audit_log',
 	{
 		id: text('id').primaryKey(),
@@ -163,10 +164,10 @@ export const auditLog = sqliteTable(
 		action: text('action').notNull(), // 'create_page', 'update_page', 'delete_page', 'add_member', etc.
 		resourceType: text('resource_type').notNull(), // 'workspace', 'page', 'membership'
 		resourceId: text('resource_id').notNull(),
-		metadata: text('metadata', { mode: 'json' }).notNull().default('{}'),
-		createdAt: integer('created_at', { mode: 'timestamp' })
+		metadata: jsonb('metadata').notNull().default({}),
+		createdAt: timestamp('created_at', { mode: 'date' })
 			.notNull()
-			.default(sql`(unixepoch())`)
+			.default(sql`now()`)
 	},
 	(table) => ({
 		userCreatedIdx: index('audit_user_created_idx').on(table.userId, table.createdAt),

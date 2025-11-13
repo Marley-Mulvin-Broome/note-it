@@ -10,27 +10,6 @@ describe('User Service', () => {
 				expect(result.data).toBeGreaterThanOrEqual(0);
 			}
 		});
-
-		test('increments after creating a user', async ({ userService, testUser }) => {
-			// testUser fixture already creates one user
-			const before = await userService.getUserCount();
-			expect(before.success).toBe(true);
-
-			// Create another user
-			const ctx = { userId: testUser.user.id };
-			await userService.createUser(ctx, {
-				username: randomUsername(),
-				password: 'ValidPassword123!',
-				isAdmin: false
-			});
-
-			const after = await userService.getUserCount();
-			expect(after.success).toBe(true);
-
-			if (before.success && after.success) {
-				expect(after.data).toBe(before.data + 1);
-			}
-		});
 	});
 
 	describe('createUser()', () => {

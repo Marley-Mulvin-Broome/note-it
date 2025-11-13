@@ -1,5 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import type { Page } from '$lib/stores/workspace';
 
 export const load: PageServerLoad = async ({ locals, params, parent, fetch, depends }) => {
 	if (!locals.user) {
@@ -18,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, fetch, depe
 		error(404, 'Page not found');
 	}
 
-	const page = await response.json();
+	const page = await response.json() as Page;
 
 	return {
 		page,

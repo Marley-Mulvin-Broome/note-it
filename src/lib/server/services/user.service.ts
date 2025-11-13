@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { hash, verify } from '@node-rs/argon2';
 import * as table from '$lib/server/db/schema';
 import {
@@ -104,7 +104,7 @@ export function createUserService(deps: ServiceDependencies) {
 	 * Get total user count (no authentication required - used for initial setup)
 	 */
 	async function getUserCount(): Promise<ServiceResult<number>> {
-		const result = await db.select({ count: sql<number>`count(*)` }).from(table.user);
+		const result = await db.select({ count: count() }).from(table.user);
 		return { success: true, data: result[0]?.count ?? 0 };
 	}
 

@@ -1,8 +1,7 @@
 import { test as base } from 'vitest';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import Database from 'better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import * as schema from '$lib/server/db/schema';
 import { createUserService } from '$lib/server/services/user.service';
 import { createWorkspaceService } from '$lib/server/services/workspace.service';
@@ -13,7 +12,7 @@ import type { PermissionContext } from '$lib/server/services/types';
  * Test fixtures for service tests
  */
 interface ServiceTestFixtures {
-	db: BetterSQLite3Database<typeof schema>;
+	db: PostgresJsDatabase<typeof schema>;
 	userService: ReturnType<typeof createUserService>;
 	workspaceService: ReturnType<typeof createWorkspaceService>;
 	pageService: ReturnType<typeof createPageService>;
@@ -27,21 +26,18 @@ interface ServiceTestFixtures {
  * Extended test with fixtures for services
  */
 export const test = base.extend<ServiceTestFixtures>({
-	// Database fixture - creates a fresh in-memory DB for each test
+	// Database fixture - reuses dev database and cleans up before each test
 	// eslint-disable-next-line no-empty-pattern
 	db: async ({}, use) => {
-		const sqlite = new Database(':memory:');
-
-		// Enable foreign keys BEFORE creating drizzle instance
-		sqlite.pragma('foreign_keys = ON');
-
-		const db = drizzle(sqlite, { schema });
-
-		// Run migrations
-		await migrate(db, { migrationsFolder: 'drizzle' });
+		const dbUrl = process.env.DATABASE_URL || 'postgresql://noteit:noteit_dev_password@localhost:5432/noteit';
+		
+		const sql = postgres(dbUrl, { max: 1 });
+		const db = drizzle(sql, { schema });
 
 		await use(db);
-		sqlite.close();
+
+		// Close connection after test
+		await sql.end();
 	},
 
 	// User service fixture - automatically uses the db fixture

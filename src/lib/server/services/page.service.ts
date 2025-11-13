@@ -26,6 +26,7 @@ export interface PageListItem {
 	id: string;
 	title: string;
 	parent_id: string | null;
+	order: number;
 	version: number;
 	updated_at: Date;
 }
@@ -44,6 +45,7 @@ export interface PageTreeNode {
 	id: string;
 	title: string;
 	parent_id: string | null;
+	order: number;
 	version: number;
 	created_at: Date;
 	updated_at: Date;
@@ -139,6 +141,7 @@ export function createPageService(deps: ServiceDependencies) {
 				id: table.page.id,
 				title: table.page.title,
 				parent_id: table.page.parentId,
+				order: table.page.order,
 				version: table.page.version,
 				updated_at: table.page.updatedAt
 			})
@@ -150,7 +153,7 @@ export function createPageService(deps: ServiceDependencies) {
 					isNull(table.page.deletedAt)
 				)
 			)
-			.orderBy(table.page.createdAt);
+			.orderBy(table.page.order);
 
 		return { success: true, data: pages };
 	}
@@ -523,15 +526,80 @@ export function createPageService(deps: ServiceDependencies) {
 				id: table.page.id,
 				title: table.page.title,
 				parent_id: table.page.parentId,
+				order: table.page.order,
 				version: table.page.version,
 				created_at: table.page.createdAt,
 				updated_at: table.page.updatedAt
 			})
 			.from(table.page)
 			.where(and(eq(table.page.workspaceId, ctx.workspaceId), isNull(table.page.deletedAt)))
-			.orderBy(table.page.createdAt);
+			.orderBy(table.page.order);
 
 		return { success: true, data: pages };
+	}
+
+	/**
+	 * Reorder pages within the same parent
+	 */
+	async function reorderPages(
+		ctx: PermissionContext,
+		updates: { pageId: string; order: number }[]
+	): Promise<ServiceResult<void>> {
+		if (!ctx.workspaceId) {
+			return {
+				success: false,
+				error: { type: 'ValidationError', message: 'Workspace ID required' }
+			};
+		}
+
+		// Check membership
+		const membership = await getMembership(ctx.userId, ctx.workspaceId);
+		if (!membership) {
+			return {
+				success: false,
+				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
+			};
+		}
+
+		const permissions = membership.permissions as {
+			can_edit?: boolean;
+			can_delete?: boolean;
+			can_invite?: boolean;
+		};
+		if (!permissions.can_edit) {
+			return {
+				success: false,
+				error: { type: 'Forbidden', message: 'No permission to edit pages' }
+			};
+		}
+
+		// Verify all pages exist and belong to this workspace
+		for (const update of updates) {
+			const page = await db.query.page.findFirst({
+				where: and(
+					eq(table.page.id, update.pageId),
+					eq(table.page.workspaceId, ctx.workspaceId),
+					isNull(table.page.deletedAt)
+				)
+			});
+
+			if (!page) {
+				return {
+					success: false,
+					error: { type: 'NotFound', message: `Page ${update.pageId} not found` }
+				};
+			}
+		}
+
+		// Update all pages
+		for (const update of updates) {
+			await db
+				.update(table.page)
+				.set({ order: update.order, updatedAt: new Date() })
+				.where(eq(table.page.id, update.pageId));
+		}
+
+		return { success: true, data: undefined };
 	}
 
 	return {
@@ -543,6 +611,7 @@ export function createPageService(deps: ServiceDependencies) {
 		createPage,
 		updatePage,
 		deletePage,
-		getPageTree
+		getPageTree,
+		reorderPages
 	};
 }

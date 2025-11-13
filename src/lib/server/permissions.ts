@@ -3,7 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { db as defaultDb } from '$lib/server/db';
 import * as table from '$lib/server/db/schema';
 import { encodeBase32LowerCase } from '@oslojs/encoding';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 
 export interface Permissions {
 	can_edit: boolean;
@@ -20,7 +20,7 @@ export interface MembershipInfo {
 }
 
 interface PermissionDependencies {
-	db: BetterSQLite3Database<typeof table>;
+	db: PostgresJsDatabase<typeof table>;
 }
 
 export function createPermissions(deps: PermissionDependencies) {

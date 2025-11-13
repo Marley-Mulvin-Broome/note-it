@@ -7,23 +7,35 @@
 		workspaceId,
 		currentPageId,
 		level,
+		parentId,
 		onCreateChild,
 		onDelete,
-		onRefresh
+		onRefresh,
+		isDragging = false,
+		handleDragStart,
+		handleDrop,
+		handleDragEnd
 	}: {
 		pageNode: PageNode;
 		workspaceId: string;
 		currentPageId?: string;
 		level: number;
+		parentId: string | null;
 		onCreateChild: (parentId: string) => void;
 		onDelete: (pageId: string) => Promise<void>;
 		onRefresh: () => void;
+		isDragging?: boolean;
+		handleDragStart: (pageId: string, parentId: string | null) => void;
+		handleDrop: (targetPageId: string, targetParentId: string | null, position: 'before' | 'after') => Promise<void>;
+		handleDragEnd: () => void;
 	} = $props();
 
 	let expanded = $state(true);
 	let showContextMenu = $state(false);
 	let contextMenuX = $state(0);
 	let contextMenuY = $state(0);
+	let dragOver = $state(false);
+	let dropPosition = $state<'before' | 'after' | null>(null);
 
 	function toggleExpanded() {
 		expanded = !expanded;
@@ -41,7 +53,7 @@
 		showContextMenu = false;
 	}
 
-	async function handleDelete() {
+	async function handleDeleteClick() {
 		if (confirm(`Are you sure you want to delete "${pageNode.title}"?`)) {
 			await onDelete(pageNode.id);
 			closeContextMenu();
@@ -49,9 +61,43 @@
 		}
 	}
 
-	function handleCreateChild() {
+	function handleCreateChildClick() {
 		onCreateChild(pageNode.id);
 		closeContextMenu();
+	}
+
+	function onDragStart(e: DragEvent) {
+		if (!e.dataTransfer) return;
+		e.dataTransfer.effectAllowed = 'move';
+		e.dataTransfer.setData('text/plain', pageNode.id);
+		handleDragStart(pageNode.id, parentId);
+	}
+
+	function onDragOver(e: DragEvent) {
+		e.preventDefault();
+		if (!e.dataTransfer) return;
+		e.dataTransfer.dropEffect = 'move';
+		dragOver = true;
+
+		// Determine drop position based on mouse position
+		const target = e.currentTarget as HTMLElement;
+		const rect = target.getBoundingClientRect();
+		const midpoint = rect.top + rect.height / 2;
+		dropPosition = e.clientY < midpoint ? 'before' : 'after';
+	}
+
+	function onDragLeave() {
+		dragOver = false;
+		dropPosition = null;
+	}
+
+	function onDrop(e: DragEvent) {
+		e.preventDefault();
+		dragOver = false;
+		if (dropPosition) {
+			handleDrop(pageNode.id, parentId, dropPosition);
+		}
+		dropPosition = null;
 	}
 
 	// Close context menu when clicking outside
@@ -70,7 +116,17 @@
 <svelte:window onclick={closeContextMenu} />
 
 <div class="relative">
-	<div class="group flex items-center">
+	<div 
+		class="group flex items-center {isDragging ? 'opacity-50' : ''} {dragOver && dropPosition === 'before' ? 'border-t-2 border-indigo-500' : ''} {dragOver && dropPosition === 'after' ? 'border-b-2 border-indigo-500' : ''}"
+		draggable="true"
+		ondragstart={onDragStart}
+		ondragover={onDragOver}
+		ondragleave={onDragLeave}
+		ondrop={onDrop}
+		ondragend={handleDragEnd}
+		role="button"
+		tabindex="0"
+	>
 		<!-- Expand/Collapse Button -->
 		{#if hasChildren}
 			<button
@@ -111,9 +167,10 @@
 			class="flex items-center space-x-1 pr-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
 		>
 			<button
-				onclick={handleCreateChild}
+				onclick={handleCreateChildClick}
 				class="rounded p-1 text-gray-500 transition-all duration-200 hover:scale-110 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-600"
 				title="Add child page"
+				aria-label="Add child page"
 			>
 				<svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
 					<path
@@ -135,9 +192,14 @@
 					{workspaceId}
 					{currentPageId}
 					level={level + 1}
+					parentId={pageNode.id}
 					{onCreateChild}
 					{onDelete}
 					{onRefresh}
+					isDragging={false}
+					{handleDragStart}
+					{handleDrop}
+					{handleDragEnd}
 				/>
 			{/each}
 		</div>
@@ -153,13 +215,13 @@
 			onclick={(e) => e.stopPropagation()}
 		>
 			<button
-				onclick={handleCreateChild}
+				onclick={handleCreateChildClick}
 				class="w-full px-4 py-2 text-left text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
 			>
 				Add child page
 			</button>
 			<button
-				onclick={handleDelete}
+				onclick={handleDeleteClick}
 				class="w-full px-4 py-2 text-left text-sm text-red-600 transition-colors duration-150 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
 			>
 				Delete page

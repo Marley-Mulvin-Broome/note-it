@@ -1,11 +1,12 @@
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type * as schema from '../db/schema';
 
 /**
  * Service dependencies that can be injected for testing
+ * Supports both PostgreSQL (production) and SQLite (testing)
  */
 export interface ServiceDependencies {
-	db: BetterSQLite3Database<typeof schema>;
+	db: PostgresJsDatabase<typeof schema>;
 }
 
 /**

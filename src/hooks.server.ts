@@ -1,6 +1,6 @@
 import type { Handle, ServerInit } from '@sveltejs/kit';
 import * as auth from '$lib/server/auth';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { db } from '$lib/server/db';
 
 const handleAuth: Handle = async ({ event, resolve }) => {
@@ -26,7 +26,9 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 };
 
 export const init: ServerInit = async () => {
-	await migrate(db, { migrationsFolder: 'drizzle' });
+	await migrate(db, { migrationsFolder: 'drizzle' }).catch((error) => {
+		console.error('Error running migrations on server init:', error);
+	});
 }
 
 export const handle: Handle = handleAuth;

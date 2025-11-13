@@ -4,7 +4,7 @@
 	import StarterKit from '@tiptap/starter-kit';
 	import Link from '@tiptap/extension-link';
 	import Placeholder from '@tiptap/extension-placeholder';
-	import { saveStatus, isDirty } from '$lib/stores/workspace';
+	import { saveStatus, isDirty, currentPage } from '$lib/stores/workspace';
 	import EditorToolbar from './EditorToolbar.svelte';
 
 	interface Props {
