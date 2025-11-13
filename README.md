@@ -1,29 +1,37 @@
-# sv
+# Note It - Notion Clone
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+A collaborative note-taking application built with SvelteKit, TailwindCSS, Lucia auth, Drizzle ORM, and TipTap editor.
 
-## Creating a project
+## Features
 
-If you're seeing this, you've probably already done this step. Congrats!
+- **Authentication**: Username/password authentication with Lucia and rate limiting
+- **Workspaces**: Create and manage multiple workspaces with owner/member roles
+- **Collaborative Pages**: Create hierarchical pages with rich-text editing
+- **Autosave**: Automatic saving with optimistic locking and conflict detection
+- **Version History**: Track changes with version control
+- **Search**: Find pages across your workspace
+- **Security**: CSRF protection, input validation, IDOR prevention, audit logging
 
-```sh
-# create a new project in the current directory
-npx sv create
+## Quick Start
 
-# create a new project in my-app
-npx sv create my-app
-```
+### Installation
 
-## Developing
+````sh
+# Install dependencies
+npm install
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+# Set up database
+echo "DATABASE_URL=file:./local.db" > .env
+npm run db:push
+
+# Start development server
 
 ```sh
 npm run dev
 
 # or start the server and open the app in a new browser tab
 npm run dev -- --open
-```
+````
 
 ## Building
 

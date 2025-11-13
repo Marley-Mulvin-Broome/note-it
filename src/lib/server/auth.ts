@@ -31,7 +31,7 @@ export async function validateSessionToken(token: string) {
 	const [result] = await db
 		.select({
 			// Adjust user table here to tweak returned data
-			user: { id: table.user.id, username: table.user.username },
+			user: { id: table.user.id, username: table.user.username, isAdmin: table.user.isAdmin },
 			session: table.session
 		})
 		.from(table.session)
@@ -78,4 +78,23 @@ export function deleteSessionTokenCookie(event: RequestEvent) {
 	event.cookies.delete(sessionCookieName, {
 		path: '/'
 	});
+}
+
+// Helper to get current session user from request
+export async function getSessionUser(event: RequestEvent) {
+	const token = event.cookies.get(sessionCookieName);
+	if (!token) {
+		return null;
+	}
+	const { user } = await validateSessionToken(token);
+	return user;
+}
+
+// Helper to require authentication
+export async function requireSession(event: RequestEvent) {
+	const token = event.cookies.get(sessionCookieName);
+	if (!token) {
+		return { session: null, user: null };
+	}
+	return await validateSessionToken(token);
 }
