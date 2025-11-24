@@ -20,14 +20,14 @@ services:
     build:
       context: .
       args:
-        DATABASE_URL: postgresql://noteit:noteit_dev_password@postgres:5832/noteit
+          DATABASE_URL: postgresql://noteit:noteit_dev_password@postgres:5432/noteit
     ports:
       - '3000:3000'
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql://noteit:noteit_dev_password@postgres:5832/noteit
+        - DATABASE_URL=postgresql://noteit:noteit_dev_password@postgres:5432/noteit
 
 volumes:
   postgres_data:
