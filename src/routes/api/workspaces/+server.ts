@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { workspaceService } from '$lib/server/services';
 import { toJsonResponse } from '$lib/server/api-utils';
+import { parseJsonBody } from '$lib/server/middleware';
 
 // GET /api/workspaces - List all workspaces where user is a member
 export const GET = async ({ locals }: RequestEvent) => {
@@ -19,12 +20,7 @@ export const POST = async ({ locals, request }: RequestEvent) => {
 		return json({ error: 'Unauthorized', message: 'Not authenticated' }, { status: 401 });
 	}
 
-	let body;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'ValidationError', message: 'Invalid JSON' }, { status: 400 });
-	}
+	const body = await parseJsonBody<{ name: string; description?: string }>(request);
 
 	const { name, description } = body;
 

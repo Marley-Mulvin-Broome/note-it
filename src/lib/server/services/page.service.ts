@@ -8,7 +8,9 @@ import {
 	CONTENT_LIMITS
 } from '$lib/server/utils';
 import { createPermissions } from '$lib/server/permissions';
+import { createMembershipService } from './membership.service';
 import type { ServiceDependencies, ServiceResult, PermissionContext } from './types';
+import type { WorkspacePermissions } from './membership.service';
 
 export interface CreatePageInput {
 	title: string;
@@ -57,23 +59,7 @@ export interface PageTreeNode {
 export function createPageService(deps: ServiceDependencies) {
 	const { db } = deps;
 	const { createAuditLog } = createPermissions({ db });
-
-	/**
-	 * Get workspace membership for permission checking
-	 */
-	async function getMembership(userId: string, workspaceId: string) {
-		const [membership] = await db
-			.select()
-			.from(table.workspaceMembership)
-			.where(
-				and(
-					eq(table.workspaceMembership.userId, userId),
-					eq(table.workspaceMembership.workspaceId, workspaceId)
-				)
-			);
-
-		return membership || null;
-	}
+	const membershipService = createMembershipService({ db });
 
 	/**
 	 * Validate page input
@@ -128,12 +114,9 @@ export function createPageService(deps: ServiceDependencies) {
 		}
 
 		// Check membership
-		const membership = await getMembership(ctx.userId, ctx.workspaceId);
-		if (!membership) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
-			};
+		const membershipResult = await membershipService.getMembership(ctx.userId, ctx.workspaceId);
+		if (!membershipResult.success) {
+			return membershipResult;
 		}
 
 		const pages = await db
@@ -179,12 +162,9 @@ export function createPageService(deps: ServiceDependencies) {
 		}
 
 		// Check membership
-		const membership = await getMembership(ctx.userId, page.workspaceId);
-		if (!membership) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
-			};
+		const membershipResult = await membershipService.getMembership(ctx.userId, page.workspaceId);
+		if (!membershipResult.success) {
+			return membershipResult;
 		}
 
 		return {
@@ -248,12 +228,9 @@ export function createPageService(deps: ServiceDependencies) {
 		}
 
 		// Check membership and permissions
-		const membership = await getMembership(ctx.userId, ctx.workspaceId);
-		if (!membership) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
-			};
+		const membershipResult = await membershipService.getMembership(ctx.userId, ctx.workspaceId);
+		if (!membershipResult.success) {
+			return membershipResult;
 		}
 
 		// Verify parent page if specified
@@ -349,19 +326,12 @@ export function createPageService(deps: ServiceDependencies) {
 		}
 
 		// Check membership and permissions
-		const membership = await getMembership(ctx.userId, currentPage.workspaceId);
-		if (!membership) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
-			};
+		const membershipResult = await membershipService.getMembership(ctx.userId, currentPage.workspaceId);
+		if (!membershipResult.success) {
+			return membershipResult;
 		}
 
-		const permissions = membership.permissions as {
-			can_edit?: boolean;
-			can_delete?: boolean;
-			can_invite?: boolean;
-		};
+		const permissions = membershipResult.data.permissions;
 		if (!permissions.can_edit) {
 			return {
 				success: false,
@@ -467,19 +437,12 @@ export function createPageService(deps: ServiceDependencies) {
 		}
 
 		// Check membership and permissions
-		const membership = await getMembership(ctx.userId, currentPage.workspaceId);
-		if (!membership) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
-			};
+		const membershipResult = await membershipService.getMembership(ctx.userId, currentPage.workspaceId);
+		if (!membershipResult.success) {
+			return membershipResult;
 		}
 
-		const permissions = membership.permissions as {
-			can_edit?: boolean;
-			can_delete?: boolean;
-			can_invite?: boolean;
-		};
+		const permissions = membershipResult.data.permissions;
 		if (!permissions.can_delete) {
 			return {
 				success: false,
@@ -513,12 +476,9 @@ export function createPageService(deps: ServiceDependencies) {
 		}
 
 		// Check membership
-		const membership = await getMembership(ctx.userId, ctx.workspaceId);
-		if (!membership) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
-			};
+		const membershipResult = await membershipService.getMembership(ctx.userId, ctx.workspaceId);
+		if (!membershipResult.success) {
+			return membershipResult;
 		}
 
 		const pages = await db
@@ -553,19 +513,12 @@ export function createPageService(deps: ServiceDependencies) {
 		}
 
 		// Check membership
-		const membership = await getMembership(ctx.userId, ctx.workspaceId);
-		if (!membership) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Not a member of this workspace' }
-			};
+		const membershipResult = await membershipService.getMembership(ctx.userId, ctx.workspaceId);
+		if (!membershipResult.success) {
+			return membershipResult;
 		}
 
-		const permissions = membership.permissions as {
-			can_edit?: boolean;
-			can_delete?: boolean;
-			can_invite?: boolean;
-		};
+		const permissions = membershipResult.data.permissions;
 		if (!permissions.can_edit) {
 			return {
 				success: false,

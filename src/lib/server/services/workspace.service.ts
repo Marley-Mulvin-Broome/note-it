@@ -7,7 +7,9 @@ import {
 	VALIDATION_MESSAGES
 } from '../utils';
 import { createPermissions } from '../permissions';
+import { createMembershipService } from './membership.service';
 import type { ServiceDependencies, PermissionContext, ServiceResult } from './types';
+import type { WorkspacePermissions } from './membership.service';
 
 export interface CreateWorkspaceInput {
 	name: string;
@@ -42,69 +44,13 @@ export interface WorkspaceDetails {
 	}>;
 }
 
-export interface WorkspaceMembershipInfo {
-	id: string;
-	workspaceId: string;
-	userId: string;
-	role: 'owner' | 'member';
-	permissions: {
-		can_edit: boolean;
-		can_delete: boolean;
-		can_invite: boolean;
-	};
-}
-
 /**
  * Workspace service with dependency injection
  */
 export function createWorkspaceService(deps: ServiceDependencies) {
 	const { db } = deps;
 	const { createAuditLog } = createPermissions({ db });
-
-	/**
-	 * Check if user is a member of workspace
-	 */
-	async function getMembership(
-		userId: string,
-		workspaceId: string
-	): Promise<ServiceResult<WorkspaceMembershipInfo>> {
-		const [membership] = await db
-			.select({
-				id: table.workspaceMembership.id,
-				workspaceId: table.workspaceMembership.workspaceId,
-				userId: table.workspaceMembership.userId,
-				role: table.workspaceMembership.role,
-				permissions: table.workspaceMembership.permissions,
-				deletedAt: table.workspace.deletedAt
-			})
-			.from(table.workspaceMembership)
-			.innerJoin(table.workspace, eq(table.workspaceMembership.workspaceId, table.workspace.id))
-			.where(
-				and(
-					eq(table.workspaceMembership.userId, userId),
-					eq(table.workspaceMembership.workspaceId, workspaceId),
-					isNull(table.workspace.deletedAt)
-				)
-			);
-
-		if (!membership || membership.deletedAt) {
-			return {
-				success: false,
-				error: { type: 'Forbidden', message: 'Access denied to this workspace' }
-			};
-		}
-
-		return {
-			success: true,
-			data: {
-				id: membership.id,
-				workspaceId: membership.workspaceId,
-				userId: membership.userId,
-				role: membership.role as 'owner' | 'member',
-				permissions: membership.permissions as WorkspaceMembershipInfo['permissions']
-			}
-		};
-	}
+	const membershipService = createMembershipService({ db });
 
 	/**
 	 * Validate workspace input
@@ -167,7 +113,7 @@ export function createWorkspaceService(deps: ServiceDependencies) {
 		workspaceId: string
 	): Promise<ServiceResult<WorkspaceDetails>> {
 		// Check membership
-		const membershipResult = await getMembership(ctx.userId, workspaceId);
+		const membershipResult = await membershipService.getMembership(ctx.userId, workspaceId);
 		if (!membershipResult.success) {
 			return membershipResult;
 		}
@@ -276,7 +222,7 @@ export function createWorkspaceService(deps: ServiceDependencies) {
 		updates: UpdateWorkspaceInput
 	): Promise<ServiceResult<{ id: string; updated_at: Date }>> {
 		// Check if user is owner
-		const membershipResult = await getMembership(ctx.userId, workspaceId);
+		const membershipResult = await membershipService.getMembership(ctx.userId, workspaceId);
 		if (!membershipResult.success) {
 			return membershipResult;
 		}
@@ -335,7 +281,7 @@ export function createWorkspaceService(deps: ServiceDependencies) {
 		workspaceId: string
 	): Promise<ServiceResult<void>> {
 		// Check if user is owner
-		const membershipResult = await getMembership(ctx.userId, workspaceId);
+		const membershipResult = await membershipService.getMembership(ctx.userId, workspaceId);
 		if (!membershipResult.success) {
 			return membershipResult;
 		}
@@ -372,10 +318,10 @@ export function createWorkspaceService(deps: ServiceDependencies) {
 		workspaceId: string,
 		targetUserId: string,
 		role: 'owner' | 'member' = 'member',
-		permissions = { can_edit: true, can_delete: false, can_invite: false }
+		permissions: WorkspacePermissions = { can_edit: true, can_delete: false, can_invite: false }
 	): Promise<ServiceResult<{ id: string }>> {
 		// Check if requester is owner
-		const membershipResult = await getMembership(ctx.userId, workspaceId);
+		const membershipResult = await membershipService.getMembership(ctx.userId, workspaceId);
 		if (!membershipResult.success) {
 			return membershipResult;
 		}
@@ -388,7 +334,7 @@ export function createWorkspaceService(deps: ServiceDependencies) {
 		}
 
 		// Check if user is already a member
-		const existingMembership = await getMembership(targetUserId, workspaceId);
+		const existingMembership = await membershipService.getMembership(targetUserId, workspaceId);
 		if (existingMembership.success) {
 			return {
 				success: false,
@@ -432,7 +378,7 @@ export function createWorkspaceService(deps: ServiceDependencies) {
 		targetUserId: string
 	): Promise<ServiceResult<void>> {
 		// Check if requester is owner
-		const membershipResult = await getMembership(ctx.userId, workspaceId);
+		const membershipResult = await membershipService.getMembership(ctx.userId, workspaceId);
 		if (!membershipResult.success) {
 			return membershipResult;
 		}
@@ -478,7 +424,6 @@ export function createWorkspaceService(deps: ServiceDependencies) {
 	}
 
 	return {
-		getMembership,
 		listUserWorkspaces,
 		getWorkspaceById,
 		createWorkspace,

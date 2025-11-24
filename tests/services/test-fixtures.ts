@@ -6,6 +6,7 @@ import * as schema from '$lib/server/db/schema';
 import { createUserService } from '$lib/server/services/user.service';
 import { createWorkspaceService } from '$lib/server/services/workspace.service';
 import { createPageService } from '$lib/server/services/page.service';
+import { createMembershipService } from '$lib/server/services/membership.service';
 import type { PermissionContext } from '$lib/server/services/types';
 
 /**
@@ -16,6 +17,7 @@ interface ServiceTestFixtures {
 	userService: ReturnType<typeof createUserService>;
 	workspaceService: ReturnType<typeof createWorkspaceService>;
 	pageService: ReturnType<typeof createPageService>;
+	membershipService: ReturnType<typeof createMembershipService>;
 	// Common test data fixtures
 	testUser: { user: typeof schema.user.$inferSelect; password: string };
 	testAdmin: { user: typeof schema.user.$inferSelect; password: string };
@@ -53,6 +55,11 @@ export const test = base.extend<ServiceTestFixtures>({
 	// Page service fixture - automatically uses the db fixture
 	pageService: async ({ db }, use) => {
 		await use(createPageService({ db }));
+	},
+
+	// Membership service fixture - automatically uses the db fixture
+	membershipService: async ({ db }, use) => {
+		await use(createMembershipService({ db }));
 	},
 
 	// Test user fixture - creates a regular user for each test

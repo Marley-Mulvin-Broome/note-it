@@ -3,6 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import * as auth from '$lib/server/auth';
 import { checkRateLimit, RateLimits } from '$lib/server/rate-limit';
 import { userService } from '$lib/server/services';
+import { parseJsonBody } from '$lib/server/middleware';
 
 export const POST = async ({ request, getClientAddress, cookies }: RequestEvent) => {
 	// Rate limiting
@@ -19,12 +20,7 @@ export const POST = async ({ request, getClientAddress, cookies }: RequestEvent)
 		);
 	}
 
-	let body;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'ValidationError', message: 'Invalid JSON' }, { status: 400 });
-	}
+	const body = await parseJsonBody<{ username: string; password: string }>(request);
 
 	const { username, password } = body;
 

@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { pageService } from '$lib/server/services';
 import { toJsonResponse, toEmptyResponse } from '$lib/server/api-utils';
+import { parseJsonBody } from '$lib/server/middleware';
 
 // GET /api/workspaces/:w/pages/:id - Get page details
 export const GET = async ({ locals, params }: RequestEvent) => {
@@ -40,12 +41,7 @@ export const PATCH = async ({ locals, params, request }: RequestEvent) => {
 		);
 	}
 
-	let body;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'ValidationError', message: 'Invalid JSON' }, { status: 400 });
-	}
+	const body = await parseJsonBody<{ title?: string; content_json?: unknown; version: number }>(request);
 
 	// Require version for optimistic locking
 	if (typeof body.version !== 'number') {

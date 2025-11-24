@@ -396,7 +396,8 @@ describe('Workspace Service', () => {
 			workspaceService,
 			testUser,
 			testWorkspace,
-			userService
+			userService,
+			membershipService
 		}) => {
 			// Create another user and add them
 			const ctx = { userId: testUser.user.id };
@@ -424,7 +425,7 @@ describe('Workspace Service', () => {
 			expect(result.success).toBe(true);
 
 			// Verify member was removed
-			const getResult = await workspaceService.getMembership(user2Result.data.id, testWorkspace.id);
+			const getResult = await membershipService.getMembership(user2Result.data.id, testWorkspace.id);
 			expect(getResult.success).toBe(false);
 		});
 
@@ -496,11 +497,11 @@ describe('Workspace Service', () => {
 
 	describe('getMembership()', () => {
 		test('returns membership info for member', async ({
-			workspaceService,
+			membershipService,
 			testUser,
 			testWorkspace
 		}) => {
-			const result = await workspaceService.getMembership(testUser.user.id, testWorkspace.id);
+			const result = await membershipService.getMembership(testUser.user.id, testWorkspace.id);
 
 			expect(result.success).toBe(true);
 			if (result.success) {
@@ -511,7 +512,7 @@ describe('Workspace Service', () => {
 		});
 
 		test('returns error for non-member', async ({
-			workspaceService,
+			membershipService,
 			testWorkspace,
 			userService,
 			testUser
@@ -526,7 +527,7 @@ describe('Workspace Service', () => {
 			expect(user2Result.success).toBe(true);
 			if (!user2Result.success) return;
 
-			const result = await workspaceService.getMembership(user2Result.data.id, testWorkspace.id);
+			const result = await membershipService.getMembership(user2Result.data.id, testWorkspace.id);
 
 			expect(result.success).toBe(false);
 			if (!result.success) {
